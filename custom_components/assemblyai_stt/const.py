@@ -24,6 +24,11 @@ CHECK_KEY_URL = "https://api.assemblyai.com/v2/transcript?limit=1"
 MIN_CHUNK_SECONDS = 0.05
 MAX_CHUNK_SECONDS = 1.0
 
+# Finish on end of turn only once this many words are heard. AssemblyAI sometimes ends the
+# turn at a short pause ("Turn o…" became "Turn on."), and short commands lose little by
+# waiting for the usual end of speech.
+MIN_EARLY_FINISH_WORDS = 3
+
 CONNECT_TIMEOUT = 5
 # How long to wait for the final text once the audio has ended.
 FINAL_TEXT_TIMEOUT = 3

@@ -33,7 +33,7 @@ Use **Configure** on the integration to change these.
 | **Model** | **Universal-3.6 Pro Realtime** ($0.45/hour of streaming, the most accurate) or **Universal-Streaming English** ($0.15/hour). A typical request is a few seconds, so either costs well under a cent. |
 | **Keyterms** | Optional words to recognize more reliably, one per line, up to 100. **A small, focused list works better than a long one**: in testing, "living room" alone fixed a misheard "turn on all living room", while a 43-word list of every device and room didn't. Start with your room names and the few device names you say most. Free on Universal-3.6 Pro; $0.04/hour extra on Universal-Streaming English. |
 | **Fallback speech-to-text** | Another speech-to-text engine you already have (for example Google Cloud) to use when AssemblyAI can't be reached, rejects the request or doesn't answer within 3 seconds. The audio heard so far is passed to it, so you don't have to repeat yourself. |
-| **Stop listening when AssemblyAI hears the end of the sentence** | Off by default: the voice assistant listens until it detects silence, as with other engines. On: the text is returned as soon as AssemblyAI decides you've finished, which can be quicker but may cut off a request if you pause mid-sentence. |
+| **Stop listening when AssemblyAI hears the end of the sentence** | Off by default: the voice assistant listens until it detects silence, as with other engines. On: the text is returned as soon as AssemblyAI decides you've finished, which can be quicker but may cut off a request if you pause mid-sentence. It waits for at least 3 words, so a pause after a word or two doesn't end the request. |
 
 ## Limits and costs
 

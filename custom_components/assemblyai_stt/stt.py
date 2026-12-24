@@ -32,6 +32,7 @@ from .const import (
     FINAL_TEXT_TIMEOUT,
     MAX_CHUNK_SECONDS,
     MIN_CHUNK_SECONDS,
+    MIN_EARLY_FINISH_WORDS,
     MODELS,
     STREAMING_URL,
 )
@@ -74,6 +75,7 @@ class _Session:
         self.open_turn: int | None = None  # a turn with words that isn't final yet
         self.error: str | None = None
         self.changed = asyncio.Event()
+        self.started = time.monotonic()
 
     async def read(self) -> None:
         async for msg in self.ws:
@@ -85,6 +87,7 @@ class _Session:
                 order = data.get("turn_order", 0)
                 text = (data.get("transcript") or "").strip()
                 if data.get("end_of_turn") and data.get("turn_is_formatted", True):
+                    _LOGGER.debug("End of turn %d at %.2f s: %r", order, time.monotonic() - self.started, text)
                     if text:
                         self.turns[order] = text
                     if self.open_turn == order:
@@ -183,7 +186,12 @@ class AssemblyAISpeechToText(stt.SpeechToTextEntity):
 
         finished_early = False
         first = True
+        last = started
         async for chunk in stream:
+            now = time.monotonic()
+            if now - last > 0.5:  # audio should arrive every few tens of ms
+                _LOGGER.debug("No audio for %.2f s, at %.2f s with %.2f s heard", now - last, now - started, len(audio) / rate / 2)
+            last = now
             if first:
                 chunk, first = strip_wav_header(chunk), False
             audio += chunk
@@ -197,12 +205,16 @@ class AssemblyAISpeechToText(stt.SpeechToTextEntity):
                 options.get(CONF_FINISH_ON_END_OF_TURN)
                 and session
                 and not failure
-                and session.turns
                 and session.settled
+                and len(session.text.split()) >= MIN_EARLY_FINISH_WORDS
             ):
                 finished_early = True  # AssemblyAI heard the end of the sentence; stop listening now
                 break
 
+        _LOGGER.debug(
+            "Audio ended at %.2f s with %.2f s heard%s",
+            time.monotonic() - started, len(audio) / rate / 2, " (finished on end of turn)" if finished_early else "",
+        )
         text = ""
         if session and not failure:
             if pending and not finished_early:
