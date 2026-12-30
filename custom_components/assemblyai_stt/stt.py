@@ -238,9 +238,14 @@ class AssemblyAISpeechToText(stt.SpeechToTextEntity):
         if session:
             self.hass.async_create_background_task(self._close(session, reader), f"{DOMAIN} close session")
 
-        if not failure:
+        if not failure and text.strip():
             _LOGGER.debug("Transcribed in %.2f s: %r", time.monotonic() - started, text)
-            return stt.SpeechResult(text, stt.SpeechResultState.SUCCESS)  # "" when nothing was said
+            return stt.SpeechResult(text, stt.SpeechResultState.SUCCESS)
+        if not failure:
+            # AssemblyAI sometimes hears quiet speech as silence; let the fallback engine try the same audio.
+            failure = "empty transcript"
+            if not audio:
+                return stt.SpeechResult("", stt.SpeechResultState.SUCCESS)
         return await self._fallback(metadata, bytes(audio), failure, text)
 
     async def _connect(self, rate: int, metadata: stt.SpeechMetadata) -> tuple[_Session, asyncio.Task]:
@@ -296,7 +301,7 @@ class AssemblyAISpeechToText(stt.SpeechToTextEntity):
         self.hass.bus.async_fire(EVENT_FALLBACK, {"entity_id": self.entity_id, "reason": reason, "fallback": engine_id})
         if engine is None or engine is self or not engine.check_metadata(metadata):
             _LOGGER.warning("AssemblyAI failed (%s) and no usable fallback engine is set", reason)
-            if partial_text:  # better than nothing
+            if partial_text or reason == "empty transcript":  # better than nothing / nothing was heard
                 return stt.SpeechResult(partial_text, stt.SpeechResultState.SUCCESS)
             return stt.SpeechResult(None, stt.SpeechResultState.ERROR)
         _LOGGER.warning("AssemblyAI failed (%s); using %s instead", reason, engine_id)
